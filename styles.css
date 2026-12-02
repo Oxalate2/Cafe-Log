@@ -63,7 +63,9 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   padding: 9px 13px 7px;
   box-shadow: 2px 2px 0 var(--ink);
   cursor: pointer;
+  white-space: nowrap;
 }
+#topbar .btn { flex: none; }
 .btn:active { transform: translate(2px, 2px); box-shadow: none; }
 .btn[disabled] { opacity: .3; pointer-events: none; }
 .btn.pink { background: var(--pink); }

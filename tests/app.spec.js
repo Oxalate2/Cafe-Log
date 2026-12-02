@@ -53,6 +53,22 @@ test.describe('opening the journal', () => {
     await expect(page.locator('.page-count')).toHaveText('page 1 of 1');
   });
 
+  test('"+ new page" turns straight to a fresh page from anywhere in the journal', async ({ page }) => {
+    await open(page);
+    await addCafe(page, { name: 'Hop Cafe', date: '2026-11-02' });
+    await addCafe(page, { name: 'Bean Bar', date: '2026-11-05' });
+    while (await act(page, 'prev').isEnabled()) { await act(page, 'prev').click(); await expect(page.locator('#book .turner')).toHaveCount(0); }
+    await expect(page.locator('.page-count')).toHaveText('cover');
+    await act(page, 'new-page').click();                           // from the cover, past both pages
+    await expect(page.locator('#book .page.editing')).toBeVisible();
+    await page.locator('[data-f="name"]').fill('Tea Nook');
+    await save(page);
+    await expect(page.locator('.page-count')).toHaveText(/of 3$/);
+    expect((await stored(page)).entries.map(e => e.name).sort()).toEqual(['Bean Bar', 'Hop Cafe', 'Tea Nook']);
+    await toBlankPage(page);                                       // the blank page at the back has its own button already
+    await expect(act(page, 'new-page')).toHaveCount(0);
+  });
+
   test('tapping "+ add a cafe" while the page is still turning is ignored', async ({ page }) => {
     await open(page);
     // the blank page underneath already shows its button mid-flip, and once the turning page has

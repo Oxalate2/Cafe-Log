@@ -665,7 +665,7 @@
     return flip;
   }
 
-  function finishFlip(flip, complete, duration) {
+  function finishFlip(flip, complete, duration, then) {
     anim = true;
     const from = flip.p, to = complete ? 1 : 0;
     const ms = Math.max(120, (duration || 520) * Math.abs(to - from));
@@ -679,6 +679,7 @@
       if (complete) pos = flip.target;
       anim = false;
       render();
+      if (complete && then) then();
     };
     const step = now => {
       if (done) return;
@@ -694,9 +695,16 @@
     requestAnimationFrame(step);
   }
 
-  function go(target) {
+  function go(target, then) {
     if (anim || mode !== 'read' || target === pos || target < 0 || target > lastLeaf()) return;
-    finishFlip(makeFlip(target), true, 650);
+    finishFlip(makeFlip(target), true, 650, then);
+  }
+
+  // "+ new page" from anywhere: turn to the blank page at the back in one go, then start writing on it
+  function newPage() {
+    if (anim || mode !== 'read') return;
+    if (pos === lastLeaf()) return startEdit(null);
+    go(lastLeaf(), () => startEdit(null));
   }
 
   let drag = null;
@@ -881,8 +889,9 @@
     } else {
       topbar.innerHTML = `<button class="btn blue" data-act="contents">contents</button>
         <span class="spacer"></span>
-        ${pos === 0 ? '<button class="btn pink" data-act="decorate">decorate cover</button>' : ''}
+        ${pos === 0 ? '<button class="btn pink" data-act="decorate">decorate</button>' : ''}
         ${onEntry ? '<button class="btn pink" data-act="edit">edit page</button>' : ''}
+        ${pos === lastLeaf() ? '' : '<button class="btn green" data-act="new-page">+ new page</button>'}
         <button class="btn round" data-act="sound" aria-label="page sound ${settings.sound ? 'on' : 'off'}">${settings.sound ? '♪' : '×'}</button>`;
     }
 
@@ -950,6 +959,7 @@
     prev: () => go(pos - 1),
     next: () => go(pos + 1),
     new: () => startEdit(null),
+    'new-page': newPage,
     edit: () => startEdit(entries[pos - 1]),
     save: saveEdit,
     cancel: cancelEdit,
