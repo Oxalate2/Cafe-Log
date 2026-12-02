@@ -807,11 +807,27 @@
 
   // ---------- contents ----------
 
+  // How the contents list is ordered (the book itself always stays in date order, like a real journal).
+  // Pages without a rating go last in both star orders; ties fall back to date order.
+  const SORTS = {
+    oldest: { label: 'oldest', cmp: (a, b) => a.i - b.i },
+    newest: { label: 'newest', cmp: (a, b) => b.i - a.i },
+    most: { label: 'most ★', cmp: (a, b) => (!a.e.rating - !b.e.rating) || (b.e.rating || 0) - (a.e.rating || 0) || a.i - b.i },
+    fewest: { label: 'fewest ★', cmp: (a, b) => (!a.e.rating - !b.e.rating) || (a.e.rating || 0) - (b.e.rating || 0) || a.i - b.i },
+  };
+  const sortKey = () => (SORTS[settings.sort] ? settings.sort : 'oldest');
+
+  function renderSort() {
+    $('#sort').innerHTML = '<span class="tag blue">sort</span>' + Object.entries(SORTS).map(([k, s]) =>
+      `<button class="btn small${k === sortKey() ? ' orange' : ''}" data-sort="${k}" aria-pressed="${k === sortKey()}">${s.label}</button>`).join('');
+  }
+
   function renderList() {
     const q = $('#search').value.trim().toLowerCase();
     const rows = entries
       .map((e, i) => ({ e, i }))
-      .filter(({ e }) => !q || [e.name, e.city, e.drink].some(v => (v || '').toLowerCase().includes(q)));
+      .filter(({ e }) => !q || [e.name, e.city, e.drink].some(v => (v || '').toLowerCase().includes(q)))
+      .sort(SORTS[sortKey()].cmp);
     $('#list').innerHTML = rows.length
       ? rows.map(({ e, i }) => `<button class="item" data-go="${i + 1}">
           ${e.photos && e.photos[0] ? `<img class="thumb" src="${e.photos[0]}" alt="">` : '<span class="thumb">☕</span>'}
@@ -827,11 +843,21 @@
   function openContents() {
     $('#contents-title').innerHTML = Ransom.html('contents');
     $('#search').value = '';
+    renderSort();
     renderList();
     $('#contents').hidden = false;
   }
 
   $('#search').addEventListener('input', renderList);
+  $('#sort').addEventListener('click', e => {
+    const b = e.target.closest('[data-sort]');
+    if (!b) return;
+    settings.sort = b.dataset.sort;   // remembered, like the page sound
+    Store.setMeta('settings', settings);
+    renderSort();
+    renderList();
+    $('#list').scrollTop = 0;
+  });
   $('#list').addEventListener('click', e => {
     const item = e.target.closest('[data-go]');
     if (!item) return;

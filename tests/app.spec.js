@@ -399,6 +399,32 @@ test.describe('cover', () => {
 });
 
 test.describe('contents, search and backup', () => {
+  test('contents can be sorted by date or stars, both ways, and the choice is remembered', async ({ page }) => {
+    await open(page);
+    await addCafe(page, { name: 'Hop Cafe', date: '2026-01-01', rating: 3, photos: 0 });
+    await addCafe(page, { name: 'Bean Bar', date: '2026-03-01', rating: 5, photos: 0 });
+    await addCafe(page, { name: 'Tea Nook', date: '2026-02-01', rating: 0, photos: 0 });
+    await act(page, 'contents').click();
+    const names = page.locator('#list .item .name');
+    await expect(names).toHaveText(['Hop Cafe', 'Tea Nook', 'Bean Bar']);          // oldest first by default
+    await page.locator('[data-sort="newest"]').click();
+    await expect(names).toHaveText(['Bean Bar', 'Tea Nook', 'Hop Cafe']);
+    await page.locator('[data-sort="most"]').click();
+    await expect(names).toHaveText(['Bean Bar', 'Hop Cafe', 'Tea Nook']);          // unrated pages go last
+    await page.locator('[data-sort="fewest"]').click();
+    await expect(names).toHaveText(['Hop Cafe', 'Bean Bar', 'Tea Nook']);
+    await expect(page.locator('[data-sort="fewest"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#search').fill('nook');                                      // sorting and search work together
+    await expect(names).toHaveText(['Tea Nook']);
+    await page.locator('#search').fill('');
+    await names.filter({ hasText: 'Bean Bar' }).click();                             // tapping still opens the right page
+    await expect(page.locator('.page-count')).toHaveText('page 3 of 3');
+    await page.reload();
+    await act(page, 'contents').click();
+    await expect(page.locator('[data-sort="fewest"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(names).toHaveText(['Hop Cafe', 'Bean Bar', 'Tea Nook']);
+  });
+
   test('search finds cafes by name, city or drink and jumps to the page', async ({ page }) => {
     await open(page);
     await addCafe(page, { name: 'Hop Cafe', city: 'Arcadia', drink: 'matcha', date: '2026-01-01', photos: 0 });
